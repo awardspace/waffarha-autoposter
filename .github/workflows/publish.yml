@@ -43,7 +43,9 @@ jobs:
 
       - name: Save posted log
         run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
-          git add posted_log.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Update posted log" && git push)
+          if [ -f posted_log.json ]; then
+            git config --local user.email "action@github.com"
+            git config --local user.name "GitHub Action"
+            git add posted_log.json
+            git diff --quiet && git diff --staged --quiet || (git commit -m "Update posted log" && git push)
+          fi
