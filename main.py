@@ -1,5 +1,6 @@
 import os
 import io
+import re
 import csv
 import json
 import time
@@ -22,8 +23,15 @@ FB_ACCESS_TOKEN = get_env_clean("FB_ACCESS_TOKEN")
 
 LOG_FILE = "posted_log.json"
 IMAGES_DIR = "images"
-PAGE_LOGO_FILE = "الشعار.jpg"
 MIN_HOURS_BETWEEN_POSTS = 2
+
+
+def normalize_sheet_url(url):
+    match = re.search(r"/spreadsheets/d/([a-zA-Z0-9-_]+)", url)
+    if match and "output=csv" not in url and "format=csv" not in url and "tqx=out:csv" not in url:
+        sheet_id = match.group(1)
+        return f"https://docs.google.com/spreadsheets/d/{sheet_id}/export?format=csv"
+    return url
 
 
 def load_log():
@@ -44,27 +52,8 @@ def save_log(log_data):
 
 
 def prepare_clean_images(image_path):
-    base = Image.open(image_path).convert("RGBA")
-
-    if os.path.exists(PAGE_LOGO_FILE):
-        logo = Image.open(PAGE_LOGO_FILE).convert("RGBA")
-        w, h = logo.size
-        logo_px = logo.load()
-        for y in range(h):
-            for x in range(w):
-                r, g, b, a = logo_px[x, y]
-                if r > 235 and g > 235 and b > 235:
-                    logo_px[x, y] = (255, 255, 255, 0)
-
-        target_w = int(base.width * 0.18)
-        logo.thumbnail((target_w, target_w), Image.Resampling.LANCZOS)
-
-        margin = int(base.width * 0.035)
-        pos_x = base.width - logo.width - margin
-        base.paste(logo, (pos_x, margin), logo)
-
-    rgb_img = base.convert("RGB")
-    clean_post_img = Image.frombytes("RGB", rgb_img.size, rgb_img.tobytes())
+    base = Image.open(image_path).convert("RGB")
+    clean_post_img = Image.frombytes("RGB", base.size, base.tobytes())
     clean_post_path = "ready_to_post.jpg"
     clean_post_img.save(clean_post_path, format="JPEG", quality=95, optimize=True)
 
@@ -92,33 +81,41 @@ def prepare_clean_images(image_path):
     return clean_post_path, clean_story_path
 
 
-def find_brand_images(code):
+def find_brand_images(code_field):
     if not os.path.exists(IMAGES_DIR):
         return []
-    code_clean = code.strip().upper()
+    codes = [c.strip().upper() for c in code_field.split(",") if c.strip()]
     valid_ext = (".PNG", ".JPG", ".JPEG", ".WEBP")
     matched = []
     for root, _, files in os.walk(IMAGES_DIR):
         for fname in sorted(files):
             upper_name = fname.strip().upper()
-            if upper_name.endswith(valid_ext) and (
-                upper_name.startswith(code_clean + "_")
-                or upper_name.startswith(code_clean + ".")
-                or upper_name.startswith(code_clean + "-")
-            ):
-                matched.append(os.path.join(root, fname))
+            if not upper_name.endswith(valid_ext):
+                continue
+            for code_clean in codes:
+                if (
+                    upper_name.startswith(code_clean + "_")
+                    or upper_name.startswith(code_clean + ".")
+                    or upper_name.startswith(code_clean + "-")
+                ):
+                    matched.append(os.path.join(root, fname))
+                    break
     return sorted(matched)
 
 
 def get_next_eligible_brand(posted_brands, design_counters):
-    res = requests.get(SHEET_CSV_URL, timeout=30)
+    csv_url = normalize_sheet_url(SHEET_CSV_URL)
+    res = requests.get(csv_url, timeout=30)
     res.encoding = "utf-8"
-    reader = csv.DictReader(io.StringIO(res.text))
+    lines = [line for line in res.text.splitlines() if line.strip()]
+    reader = csv.DictReader(io.StringIO("\n".join(lines)))
+    print("Detected CSV columns:", reader.fieldnames)
 
-    for row in reader:
-        brand = row.get("brand_name", "").strip()
-        code = row.get("code", "").strip()
-        active = row.get("active", "").strip().upper()
+    for raw_row in reader:
+        row = {(k.strip().lower() if k else ""): (v.strip() if v else "") for k, v in raw_row.items()}
+        brand = row.get("brand_name", "")
+        code = row.get("code", "")
+        active = row.get("active", "").upper()
 
         if not brand or not code or active != "ON":
             continue
@@ -130,10 +127,17 @@ def get_next_eligible_brand(posted_brands, design_counters):
             print("Skipping (no design uploaded yet for code):", code)
             continue
 
+        clean_row = {
+            "brand_name": brand,
+            "code": code,
+            "active": active,
+            "details": row.get("details", ""),
+            "countries": row.get("countries", ""),
+        }
         code_key = code.upper()
         current_idx = design_counters.get(code_key, 0)
         chosen_img = imgs[current_idx % len(imgs)]
-        return row, chosen_img, current_idx + 1
+        return clean_row, chosen_img, current_idx + 1
 
     return None, None, 0
 
