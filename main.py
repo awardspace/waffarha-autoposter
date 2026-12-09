@@ -23,7 +23,7 @@ FB_ACCESS_TOKEN = get_env_clean("FB_ACCESS_TOKEN")
 
 LOG_FILE = "posted_log.json"
 IMAGES_DIR = "images"
-MIN_HOURS_BETWEEN_POSTS = 2
+MIN_HOURS_BETWEEN_POSTS = 20
 
 
 def normalize_sheet_url(url):
@@ -38,12 +38,12 @@ def load_log():
     if os.path.exists(LOG_FILE):
         with open(LOG_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
-        if not isinstance(data.get("posted_brands"), list):
-            data["posted_brands"] = []
-        if not isinstance(data.get("design_counters"), dict):
-            data["design_counters"] = {}
+        if not isinstance(data.get("posted_images"), list):
+            data["posted_images"] = []
+        if not isinstance(data.get("last_brand"), str):
+            data["last_brand"] = ""
         return data
-    return {"posted_brands": [], "design_counters": {}, "last_post_ts": 0}
+    return {"posted_images": [], "last_brand": "", "last_post_ts": 0}
 
 
 def save_log(log_data):
@@ -98,19 +98,20 @@ def find_brand_images(code_field):
                     or upper_name.startswith(code_clean + ".")
                     or upper_name.startswith(code_clean + "-")
                 ):
-                    matched.append(os.path.join(root, fname))
+                    rel_path = os.path.join(root, fname).replace("\\", "/")
+                    matched.append(rel_path)
                     break
     return sorted(matched)
 
 
-def get_next_eligible_brand(posted_brands, design_counters):
+def collect_all_eligible_designs():
     csv_url = normalize_sheet_url(SHEET_CSV_URL)
     res = requests.get(csv_url, timeout=30)
     res.encoding = "utf-8"
     lines = [line for line in res.text.splitlines() if line.strip()]
     reader = csv.DictReader(io.StringIO("\n".join(lines)))
-    print("Detected CSV columns:", reader.fieldnames)
 
+    all_items = []
     for raw_row in reader:
         row = {(k.strip().lower() if k else ""): (v.strip() if v else "") for k, v in raw_row.items()}
         brand = row.get("brand_name", "")
@@ -118,8 +119,6 @@ def get_next_eligible_brand(posted_brands, design_counters):
         active = row.get("active", "").upper()
 
         if not brand or not code or active != "ON":
-            continue
-        if brand in posted_brands:
             continue
 
         imgs = find_brand_images(code)
@@ -134,12 +133,24 @@ def get_next_eligible_brand(posted_brands, design_counters):
             "details": row.get("details", ""),
             "countries": row.get("countries", ""),
         }
-        code_key = code.upper()
-        current_idx = design_counters.get(code_key, 0)
-        chosen_img = imgs[current_idx % len(imgs)]
-        return clean_row, chosen_img, current_idx + 1
+        for img_path in imgs:
+            all_items.append((clean_row, img_path))
 
-    return None, None, 0
+    return all_items
+
+
+def pick_next_design(all_items, posted_images, last_brand):
+    posted_set = {p.replace("\\", "/") for p in posted_images}
+    unposted = [(row, img) for row, img in all_items if img not in posted_set]
+
+    if not unposted:
+        return None, None
+
+    # تفضيل متجر مختلف عن آخر منشور إذا توفرت تصاميم غير منشورة لمتاجر أخرى
+    different_brand = [(row, img) for row, img in unposted if row["brand_name"] != last_brand]
+    candidates = different_brand if different_brand else unposted
+
+    return candidates[0]
 
 
 def upload_to_imgbb(image_path):
@@ -309,7 +320,7 @@ if __name__ == "__main__":
     last_ts = int(log_data.get("last_post_ts", 0))
 
     if not is_manual_test and (now_ts - last_ts) < (MIN_HOURS_BETWEEN_POSTS * 3600):
-        print("Duplicate trigger blocked: a post was already published recently.")
+        print("Daily limit reached: a post was already published within the last 20 hours.")
         exit(0)
 
     if not is_manual_test:
@@ -318,23 +329,28 @@ if __name__ == "__main__":
         time.sleep(delay_seconds)
         log_data = load_log()
 
-    brand_row, selected_image, next_counter = get_next_eligible_brand(
-        log_data["posted_brands"],
-        log_data["design_counters"]
+    all_designs = collect_all_eligible_designs()
+    print(f"Total active designs found: {len(all_designs)} | Already posted in current cycle: {len(log_data['posted_images'])}")
+
+    brand_row, selected_image = pick_next_design(
+        all_designs,
+        log_data["posted_images"],
+        log_data["last_brand"]
     )
 
-    if not brand_row and log_data["posted_brands"]:
-        print("Full cycle completed! Starting a new rotation...")
-        log_data["posted_brands"] = []
-        brand_row, selected_image, next_counter = get_next_eligible_brand(
+    if not brand_row and all_designs and log_data["posted_images"]:
+        print("All uploaded designs have been published! Starting a brand-new cycle...")
+        log_data["posted_images"] = []
+        brand_row, selected_image = pick_next_design(
+            all_designs,
             [],
-            log_data["design_counters"]
+            log_data["last_brand"]
         )
 
     if not brand_row:
         print("No eligible brands with designs found.")
     else:
-        print("Publishing:", brand_row["brand_name"], "| Image:", selected_image)
+        print("Publishing:", brand_row["brand_name"], "| Design:", selected_image)
         post_img_path, story_img_path = prepare_clean_images(selected_image)
         hosted_post_url = upload_to_imgbb(post_img_path)
         hosted_story_url = upload_to_imgbb(story_img_path)
@@ -342,7 +358,7 @@ if __name__ == "__main__":
         post_text = generate_marketing_copy(brand_row)
         publish_facebook_flow(hosted_post_url, hosted_story_url, post_text, brand_row)
 
-        log_data["posted_brands"].append(brand_row["brand_name"])
-        log_data["design_counters"][brand_row["code"].strip().upper()] = next_counter
+        log_data["posted_images"].append(selected_image)
+        log_data["last_brand"] = brand_row["brand_name"]
         log_data["last_post_ts"] = int(time.time())
         save_log(log_data)
