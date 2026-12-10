@@ -1,10 +1,10 @@
-name: Auto Publish Waffarha Coupons
+name: Waffarha Facebook Auto Post
 
 on:
   workflow_dispatch:
     inputs:
       test_now:
-        description: 'تشغيل فوري بدون انتظار التأخير العشوائي (للتجربة اليدوية فقط)'
+        description: 'نشر فوري الآن وتجاوز شرط الـ 20 ساعة والتأخير العشوائي'
         required: false
         default: false
         type: boolean
