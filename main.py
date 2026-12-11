@@ -23,7 +23,7 @@ FB_ACCESS_TOKEN = get_env_clean("FB_ACCESS_TOKEN")
 
 LOG_FILE = "posted_log.json"
 IMAGES_DIR = "images"
-MIN_HOURS_BETWEEN_POSTS = 20
+MIN_HOURS_BETWEEN_POSTS = 2
 
 
 def normalize_sheet_url(url):
