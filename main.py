@@ -202,7 +202,8 @@ def generate_marketing_copy(row):
         "1. " + dialect_rule,
         "2. لا تضع أي روابط نهائياً.",
         "3. اطلب نسخ الكود ولصقه في خانة الكوبون قبل الدفع.",
-        "4. اختم المنشور بـ 7 هاشتاقات فقط لا غير: الأول ثابت وهو #وفرها ، والـ 6 هاشتاقات الباقية تكون رائجة ومتنوعة بين اسم المتجر بالعربي والإنجليزي والبلد ونوع منتجات المتجر."
+        "4. ممنوع نهائياً استخدام علامة النجمة (*) أو أي تنسيق ماركداون حول الكود أو الأقواس أو أي كلمة في النص.",
+        "5. اختم المنشور بـ 7 هاشتاقات فقط لا غير: الأول ثابت وهو #وفرها ، والـ 6 هاشتاقات الباقية تكون رائجة ومتنوعة بين اسم المتجر بالعربي والإنجليزي والبلد ونوع منتجات المتجر."
     ]
     prompt = "\n".join(lines)
 
@@ -216,7 +217,8 @@ def generate_marketing_copy(row):
             if res.status_code == 200:
                 print("Copy generated with:", m)
                 data = res.json()
-                return data["candidates"][0]["content"]["parts"][0]["text"].strip()
+                raw_text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+                return raw_text.replace("**", "").replace("*", "")
         except Exception as e:
             print("Model error:", m, str(e))
 
@@ -320,7 +322,7 @@ if __name__ == "__main__":
     last_ts = int(log_data.get("last_post_ts", 0))
 
     if not is_manual_test and (now_ts - last_ts) < (MIN_HOURS_BETWEEN_POSTS * 3600):
-        print("Daily limit reached: a post was already published within the last 20 hours.")
+        print("Duplicate trigger blocked: a post was already published recently.")
         exit(0)
 
     if not is_manual_test:
