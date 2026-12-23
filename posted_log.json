@@ -1,13 +1,15 @@
 {
   "posted_brands": [
     "Mamas & Papas | مامز اند بابز",
-    "H&M GCC | اتش اند ام"
+    "H&M GCC | اتش اند ام",
+    "FirstCry | فيرست كراي"
   ],
   "design_counters": {
     "AA29": 1,
-    "A3IT": 1
+    "A3IT": 1,
+    "BF38": 1
   },
-  "last_post_ts": 1798014296,
+  "last_post_ts": 1798031872,
   "posted_images": [
     "images/AA29_1.png"
   ],
