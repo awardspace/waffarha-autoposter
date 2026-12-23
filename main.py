@@ -38,12 +38,12 @@ def load_log():
     if os.path.exists(LOG_FILE):
         with open(LOG_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
-        if not isinstance(data.get("posted_images"), list):
-            data["posted_images"] = []
-        if not isinstance(data.get("last_brand"), str):
-            data["last_brand"] = ""
+        if not isinstance(data.get("posted_brands"), list):
+            data["posted_brands"] = []
+        if not isinstance(data.get("design_counters"), dict):
+            data["design_counters"] = {}
         return data
-    return {"posted_images": [], "last_brand": "", "last_post_ts": 0}
+    return {"posted_brands": [], "design_counters": {}, "last_post_ts": 0}
 
 
 def save_log(log_data):
@@ -104,14 +104,13 @@ def find_brand_images(code_field):
     return sorted(matched)
 
 
-def collect_all_eligible_designs():
+def get_next_eligible_brand(posted_brands, design_counters):
     csv_url = normalize_sheet_url(SHEET_CSV_URL)
     res = requests.get(csv_url, timeout=30)
     res.encoding = "utf-8"
     lines = [line for line in res.text.splitlines() if line.strip()]
     reader = csv.DictReader(io.StringIO("\n".join(lines)))
 
-    all_items = []
     for raw_row in reader:
         row = {(k.strip().lower() if k else ""): (v.strip() if v else "") for k, v in raw_row.items()}
         brand = row.get("brand_name", "")
@@ -120,11 +119,17 @@ def collect_all_eligible_designs():
 
         if not brand or not code or active != "ON":
             continue
+        if brand in posted_brands:
+            continue
 
         imgs = find_brand_images(code)
         if not imgs:
             print("Skipping (no design uploaded yet for code):", code)
             continue
+
+        code_key = code.strip().upper()
+        current_idx = design_counters.get(code_key, 0)
+        chosen_img = imgs[current_idx % len(imgs)]
 
         clean_row = {
             "brand_name": brand,
@@ -133,24 +138,9 @@ def collect_all_eligible_designs():
             "details": row.get("details", ""),
             "countries": row.get("countries", ""),
         }
-        for img_path in imgs:
-            all_items.append((clean_row, img_path))
+        return clean_row, chosen_img, current_idx + 1
 
-    return all_items
-
-
-def pick_next_design(all_items, posted_images, last_brand):
-    posted_set = {p.replace("\\", "/") for p in posted_images}
-    unposted = [(row, img) for row, img in all_items if img not in posted_set]
-
-    if not unposted:
-        return None, None
-
-    # تفضيل متجر مختلف عن آخر منشور إذا توفرت تصاميم غير منشورة لمتاجر أخرى
-    different_brand = [(row, img) for row, img in unposted if row["brand_name"] != last_brand]
-    candidates = different_brand if different_brand else unposted
-
-    return candidates[0]
+    return None, None, 0
 
 
 def upload_to_imgbb(image_path):
@@ -173,6 +163,15 @@ def detect_market(countries_str):
     if has_gulf and not has_eg:
         return "GULF"
     return "BOTH"
+
+
+def clean_post_text(text):
+    text = text.replace("**", "").replace("*", "")
+    text = re.sub(r"#\S+", "", text)
+    lines = [line.rstrip() for line in text.splitlines()]
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return "\n".join(lines).strip()
 
 
 def generate_marketing_copy(row):
@@ -203,7 +202,7 @@ def generate_marketing_copy(row):
         "2. لا تضع أي روابط نهائياً.",
         "3. اطلب نسخ الكود ولصقه في خانة الكوبون قبل الدفع.",
         "4. ممنوع نهائياً استخدام علامة النجمة (*) أو أي تنسيق ماركداون حول الكود أو الأقواس أو أي كلمة في النص.",
-        "5. اختم المنشور بـ 7 هاشتاقات فقط لا غير: الأول ثابت وهو #وفرها ، والـ 6 هاشتاقات الباقية تكون رائجة ومتنوعة بين اسم المتجر بالعربي والإنجليزي والبلد ونوع منتجات المتجر."
+        "5. ممنوع نهائياً وضع أي هاشتاقات أو علامة # في المنشور."
     ]
     prompt = "\n".join(lines)
 
@@ -218,7 +217,7 @@ def generate_marketing_copy(row):
                 print("Copy generated with:", m)
                 data = res.json()
                 raw_text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-                return raw_text.replace("**", "").replace("*", "")
+                return clean_post_text(raw_text)
         except Exception as e:
             print("Model error:", m, str(e))
 
@@ -227,9 +226,7 @@ def generate_marketing_copy(row):
         "",
         "• العرض: " + row["details"],
         "• كود الخصم: " + row["code"],
-        "• انسخ الكود والصقه في خانة الكوبون قبل إتمام الدفع.",
-        "",
-        "#وفرها #كود_خصم #تخفيضات #عروض #تسوق_اونلاين #خصومات #كوبونات"
+        "• انسخ الكود والصقه في خانة الكوبون قبل إتمام الدفع."
     ]
     return "\n".join(fallback)
 
@@ -331,28 +328,23 @@ if __name__ == "__main__":
         time.sleep(delay_seconds)
         log_data = load_log()
 
-    all_designs = collect_all_eligible_designs()
-    print(f"Total active designs found: {len(all_designs)} | Already posted in current cycle: {len(log_data['posted_images'])}")
-
-    brand_row, selected_image = pick_next_design(
-        all_designs,
-        log_data["posted_images"],
-        log_data["last_brand"]
+    brand_row, selected_image, next_counter = get_next_eligible_brand(
+        log_data["posted_brands"],
+        log_data["design_counters"]
     )
 
-    if not brand_row and all_designs and log_data["posted_images"]:
-        print("All uploaded designs have been published! Starting a brand-new cycle...")
-        log_data["posted_images"] = []
-        brand_row, selected_image = pick_next_design(
-            all_designs,
+    if not brand_row and log_data["posted_brands"]:
+        print("Full cycle completed! Starting a new rotation...")
+        log_data["posted_brands"] = []
+        brand_row, selected_image, next_counter = get_next_eligible_brand(
             [],
-            log_data["last_brand"]
+            log_data["design_counters"]
         )
 
     if not brand_row:
         print("No eligible brands with designs found.")
     else:
-        print("Publishing:", brand_row["brand_name"], "| Design:", selected_image)
+        print("Publishing:", brand_row["brand_name"], "| Image:", selected_image)
         post_img_path, story_img_path = prepare_clean_images(selected_image)
         hosted_post_url = upload_to_imgbb(post_img_path)
         hosted_story_url = upload_to_imgbb(story_img_path)
@@ -360,7 +352,7 @@ if __name__ == "__main__":
         post_text = generate_marketing_copy(brand_row)
         publish_facebook_flow(hosted_post_url, hosted_story_url, post_text, brand_row)
 
-        log_data["posted_images"].append(selected_image)
-        log_data["last_brand"] = brand_row["brand_name"]
+        log_data["posted_brands"].append(brand_row["brand_name"])
+        log_data["design_counters"][brand_row["code"].strip().upper()] = next_counter
         log_data["last_post_ts"] = int(time.time())
         save_log(log_data)
