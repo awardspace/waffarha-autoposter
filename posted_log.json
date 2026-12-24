@@ -4,16 +4,18 @@
     "H&M GCC | اتش اند ام",
     "FirstCry | فيرست كراي",
     "Bath & Body Works | باث اند بودي",
-    "Waffarha | وفرها"
+    "Waffarha | وفرها",
+    "Damas Jewellery | مجوهرات داماس"
   ],
   "design_counters": {
     "AA29": 1,
     "A3IT": 1,
     "BF38": 1,
     "AJ92": 1,
-    "A47": 1
+    "A47": 1,
+    "D90": 1
   },
-  "last_post_ts": 1798100546,
+  "last_post_ts": 1798117925,
   "posted_images": [
     "images/AA29_1.png"
   ],
