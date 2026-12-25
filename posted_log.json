@@ -8,7 +8,8 @@
     "Damas Jewellery | مجوهرات داماس",
     "Temu | تيمو",
     "Namshi | نمشي",
-    "Raya Shop | راية شوب"
+    "Raya Shop | راية شوب",
+    "Noon Egypt | نون مصر"
   ],
   "design_counters": {
     "AA29": 1,
@@ -19,9 +20,10 @@
     "D90": 1,
     "TED70": 1,
     "FRR": 1,
-    "AA37": 1
+    "AA37": 1,
+    "VN20": 1
   },
-  "last_post_ts": 1798204808,
+  "last_post_ts": 1798219249,
   "posted_images": [
     "images/AA29_1.png"
   ],
