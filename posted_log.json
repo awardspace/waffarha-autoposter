@@ -6,7 +6,8 @@
     "Bath & Body Works | باث اند بودي",
     "Waffarha | وفرها",
     "Damas Jewellery | مجوهرات داماس",
-    "Temu | تيمو"
+    "Temu | تيمو",
+    "Namshi | نمشي"
   ],
   "design_counters": {
     "AA29": 1,
@@ -15,9 +16,10 @@
     "AJ92": 1,
     "A47": 1,
     "D90": 1,
-    "TED70": 1
+    "TED70": 1,
+    "FRR": 1
   },
-  "last_post_ts": 1798132554,
+  "last_post_ts": 1798186312,
   "posted_images": [
     "images/AA29_1.png"
   ],
