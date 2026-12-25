@@ -7,7 +7,8 @@
     "Waffarha | وفرها",
     "Damas Jewellery | مجوهرات داماس",
     "Temu | تيمو",
-    "Namshi | نمشي"
+    "Namshi | نمشي",
+    "Raya Shop | راية شوب"
   ],
   "design_counters": {
     "AA29": 1,
@@ -17,9 +18,10 @@
     "A47": 1,
     "D90": 1,
     "TED70": 1,
-    "FRR": 1
+    "FRR": 1,
+    "AA37": 1
   },
-  "last_post_ts": 1798186312,
+  "last_post_ts": 1798204808,
   "posted_images": [
     "images/AA29_1.png"
   ],
