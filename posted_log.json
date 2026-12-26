@@ -9,7 +9,8 @@
     "Temu | تيمو",
     "Namshi | نمشي",
     "Raya Shop | راية شوب",
-    "Noon Egypt | نون مصر"
+    "Noon Egypt | نون مصر",
+    "2B | تو بي"
   ],
   "design_counters": {
     "AA29": 1,
@@ -21,9 +22,10 @@
     "TED70": 1,
     "FRR": 1,
     "AA37": 1,
-    "VN20": 1
+    "VN20": 1,
+    "T18": 1
   },
-  "last_post_ts": 1798219249,
+  "last_post_ts": 1798273564,
   "posted_images": [
     "images/AA29_1.png"
   ],
