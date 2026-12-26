@@ -10,7 +10,8 @@
     "Namshi | نمشي",
     "Raya Shop | راية شوب",
     "Noon Egypt | نون مصر",
-    "2B | تو بي"
+    "2B | تو بي",
+    "Defecto | ديفاكتو"
   ],
   "design_counters": {
     "AA29": 1,
@@ -23,9 +24,10 @@
     "FRR": 1,
     "AA37": 1,
     "VN20": 1,
-    "T18": 1
+    "T18": 1,
+    "DO44, DN19": 1
   },
-  "last_post_ts": 1798273564,
+  "last_post_ts": 1798291881,
   "posted_images": [
     "images/AA29_1.png"
   ],
