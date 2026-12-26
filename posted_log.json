@@ -11,7 +11,8 @@
     "Raya Shop | راية شوب",
     "Noon Egypt | نون مصر",
     "2B | تو بي",
-    "Defecto | ديفاكتو"
+    "Defecto | ديفاكتو",
+    "Noon | نون"
   ],
   "design_counters": {
     "AA29": 1,
@@ -25,9 +26,10 @@
     "AA37": 1,
     "VN20": 1,
     "T18": 1,
-    "DO44, DN19": 1
+    "DO44, DN19": 1,
+    "GD6": 1
   },
-  "last_post_ts": 1798291881,
+  "last_post_ts": 1798306321,
   "posted_images": [
     "images/AA29_1.png"
   ],
