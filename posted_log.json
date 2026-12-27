@@ -1,10 +1,11 @@
 {
   "posted_brands": [
-    "Mamas & Papas | مامز اند بابز"
+    "Mamas & Papas | مامز اند بابز",
+    "H&M GCC | اتش اند ام"
   ],
   "design_counters": {
     "AA29": 2,
-    "A3IT": 1,
+    "A3IT": 2,
     "BF38": 1,
     "AJ92": 1,
     "A47": 1,
@@ -17,7 +18,7 @@
     "DO44, DN19": 1,
     "GD6": 1
   },
-  "last_post_ts": 1798359915,
+  "last_post_ts": 1798377315,
   "posted_images": [
     "images/AA29_1.png"
   ],
